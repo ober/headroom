@@ -456,7 +456,7 @@ class TransformPipeline:
                     if waste_signals.total() == 0:
                         waste_signals = None
                 except Exception:
-                    pass
+                    logger.debug("Waste signal detection failed", exc_info=True)
 
             if pipeline_span is not None and pipeline_span.is_recording():
                 pipeline_span.set_attribute("headroom.tokens.after", tokens_after)

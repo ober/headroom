@@ -239,8 +239,12 @@ class RequestLogger:
                         log_dict.pop("compressed_messages", None)
                         log_dict.pop("response_content", None)
                     f.write(json.dumps(log_dict) + "\n")
-            except OSError:
-                pass  # Graceful degradation: memory-only logging continues
+            except OSError as e:
+                logger.debug(
+                    "Failed to write request log to %s: %s \u2014 memory-only logging continues",
+                    self.log_file,
+                    e,
+                )
 
     def get_recent(self, n: int = 100) -> list[dict]:
         """Get recent log entries (without request/compressed messages and response_content)."""

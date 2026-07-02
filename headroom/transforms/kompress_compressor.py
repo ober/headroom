@@ -155,6 +155,7 @@ def _model_device_type(model: Any, backend: str) -> str:
         try:
             return str(next(model.parameters()).device.type)
         except Exception:
+            logger.debug("Failed to detect model device type", exc_info=True)
             return "unknown"
     return "unknown"
 
@@ -1287,6 +1288,7 @@ class KompressCompressor(Transform):
             try:
                 _load_kompress(model_id, self.config.device)
             except Exception:
+                logger.debug("Kompress model load failed during sequencing check", exc_info=True)
                 return True
 
         if model_id not in _kompress_cache:
@@ -1388,4 +1390,5 @@ class KompressCompressor(Transform):
                 )
             return cache_key
         except Exception:
+            logger.debug("CCR storage failed for Kompress-compressed content", exc_info=True)
             return None

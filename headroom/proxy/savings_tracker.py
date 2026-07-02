@@ -160,7 +160,7 @@ def _resolve_litellm_model(model: str) -> str:
         litellm.cost_per_token(model=model, prompt_tokens=1, completion_tokens=0)
         return model
     except Exception:
-        pass
+        logger.debug("litellm does not recognize model %r; trying prefixed variants", model)
 
     prefixes = {
         "claude-": "anthropic/",
@@ -181,6 +181,7 @@ def _resolve_litellm_model(model: str) -> str:
                 )
                 return candidate
             except Exception:
+                logger.debug("litellm prefixed model %r not recognized either", candidate)
                 break
 
     return model
@@ -200,6 +201,7 @@ def _estimate_compression_savings_usd(model: str, tokens_saved: int) -> float:
             return 0.0
         return float(tokens_saved) * float(input_cost_per_token)
     except Exception:
+        logger.debug("Failed to estimate compression savings for model %r", model, exc_info=True)
         return 0.0
 
 
@@ -249,6 +251,7 @@ def _estimate_input_cost_usd(
 
         return float(total_input_tokens) * float(input_cost_per_token)
     except Exception:
+        logger.debug("Failed to estimate input cost for model %r", model, exc_info=True)
         return 0.0
 
 

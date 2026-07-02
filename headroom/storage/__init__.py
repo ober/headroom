@@ -1,5 +1,7 @@
 """Storage modules for Headroom SDK."""
 
+import logging
+
 from .base import Storage
 from .jsonl import JSONLStorage
 from .sqlite import SQLiteStorage
@@ -9,6 +11,8 @@ __all__ = [
     "SQLiteStorage",
     "JSONLStorage",
 ]
+
+logger = logging.getLogger(__name__)
 
 
 def create_storage(store_url: str) -> Storage:
@@ -53,6 +57,10 @@ def create_storage(store_url: str) -> Storage:
                     result: Storage = create_fn(store_url)
                     return result
             except Exception:
-                pass
+                logger.warning(
+                    "Failed to load storage backend for scheme %r; falling back to SQLite",
+                    scheme,
+                    exc_info=True,
+                )
         # Default to SQLite (legacy behavior)
         return SQLiteStorage(store_url)

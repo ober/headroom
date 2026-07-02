@@ -167,7 +167,7 @@ def resolve_verbosity_level(settings: OutputShaperSettings) -> tuple[int, str]:
                 )
                 return max(0, min(4, level)), "controller"
             except (OSError, ValueError):
-                pass
+                logger.debug("Failed to read verbosity controller at %s", ctrl_path, exc_info=True)
 
     prof_path = ws / "verbosity.json"
     if prof_path.exists():
@@ -178,7 +178,7 @@ def resolve_verbosity_level(settings: OutputShaperSettings) -> tuple[int, str]:
             if 0 <= level <= 4:
                 return level, "learned"
         except (OSError, ValueError):
-            pass
+            logger.debug("Failed to read learned verbosity at %s", prof_path, exc_info=True)
 
     return settings.verbosity_level, "default"
 

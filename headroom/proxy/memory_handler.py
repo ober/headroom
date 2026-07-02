@@ -1399,7 +1399,9 @@ your responses, not to drive new actions."""
                     old_content = old_results[0].memory.content[:200]
                     edit_entry["previous_content"] = old_content
             except Exception:
-                pass
+                logger.debug(
+                    "Failed to fetch old content for memory edit audit trail", exc_info=True
+                )
 
             memory = await backend.update_memory(
                 memory_id=memory_id,
@@ -1660,7 +1662,7 @@ your responses, not to drive new actions."""
                             )
                             list_recursive(child, child_rel, depth + 1)
                     except PermissionError:
-                        pass
+                        logger.debug("Permission denied listing directory %s", p)
 
             list_recursive(resolved, path, 0)
             return "\n".join(lines)
