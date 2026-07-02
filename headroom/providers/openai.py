@@ -7,17 +7,14 @@ Cost estimates are APPROXIMATE - always verify against your actual billing.
 from __future__ import annotations
 
 import importlib.util
-import json
 import logging
-import os
 import warnings
 from datetime import date
 from functools import lru_cache
 from typing import Any, cast
 
-from headroom import paths as _paths
-
 from .base import Provider, TokenCounter
+from .model_config import load_custom_model_config, warn_unknown_model
 
 logger = logging.getLogger(__name__)
 
@@ -140,72 +137,8 @@ _UNKNOWN_OPENAI_DEFAULT = {
 
 
 def _load_custom_model_config() -> dict[str, Any]:
-    """Load custom model configuration from environment or config file.
-
-    Checks (in order):
-    1. HEADROOM_MODEL_LIMITS environment variable (JSON string or file path)
-    2. ~/.headroom/models.json config file
-
-    Returns:
-        Dict with 'context_limits' and 'pricing' keys.
-    """
-    config: dict[str, Any] = {"context_limits": {}, "pricing": {}, "encodings": {}}
-
-    # Check environment variable
-    env_config = os.environ.get("HEADROOM_MODEL_LIMITS", "")
-    if env_config:
-        try:
-            # Check if it's a file path
-            if os.path.isfile(env_config):
-                with open(env_config) as f:
-                    loaded = json.load(f)
-            else:
-                # Try to parse as JSON string
-                loaded = json.loads(env_config)
-
-            openai_config = loaded.get("openai", loaded)
-            if "context_limits" in openai_config:
-                config["context_limits"].update(openai_config["context_limits"])
-            if "pricing" in openai_config:
-                config["pricing"].update(openai_config["pricing"])
-            if "encodings" in openai_config:
-                config["encodings"].update(openai_config["encodings"])
-
-            logger.debug("Loaded custom OpenAI model config from HEADROOM_MODEL_LIMITS")
-        except (json.JSONDecodeError, OSError) as e:
-            logger.warning(f"Failed to load HEADROOM_MODEL_LIMITS: {e}")
-
-    # Check config file. Prefer the canonical config-dir location, then fall
-    # back to the legacy workspace-root location for backward compatibility.
-    config_file = _paths.models_config_path()
-    if not config_file.exists():
-        legacy_models = _paths.workspace_dir() / "models.json"
-        if legacy_models.exists():
-            config_file = legacy_models
-    if config_file.exists():
-        try:
-            with open(config_file) as f:
-                loaded = json.load(f)
-
-            openai_config = loaded.get("openai", {})
-            if "context_limits" in openai_config:
-                for model, limit in openai_config["context_limits"].items():
-                    if model not in config["context_limits"]:
-                        config["context_limits"][model] = limit
-            if "pricing" in openai_config:
-                for model, pricing in openai_config["pricing"].items():
-                    if model not in config["pricing"]:
-                        config["pricing"][model] = pricing
-            if "encodings" in openai_config:
-                for model, encoding in openai_config["encodings"].items():
-                    if model not in config["encodings"]:
-                        config["encodings"][model] = encoding
-
-            logger.debug(f"Loaded custom OpenAI model config from {config_file}")
-        except (json.JSONDecodeError, OSError) as e:
-            logger.warning(f"Failed to load {config_file}: {e}")
-
-    return config
+    """Load custom model configuration from environment or config file."""
+    return load_custom_model_config("openai", extra_fields=("encodings",))
 
 
 def _infer_model_family(model: str) -> str | None:
@@ -487,14 +420,7 @@ class OpenAIProvider(Provider):
 
     def _warn_unknown_model(self, model: str, limit: int, reason: str) -> None:
         """Warn about unknown model (once per model)."""
-        global _UNKNOWN_MODEL_WARNINGS
-        if model not in _UNKNOWN_MODEL_WARNINGS:
-            _UNKNOWN_MODEL_WARNINGS.add(model)
-            logger.warning(
-                f"Unknown OpenAI model '{model}': {reason} ({limit:,} tokens). "
-                f"To configure explicitly, set HEADROOM_MODEL_LIMITS env var or "
-                f"add to ~/.headroom/models.json"
-            )
+        warn_unknown_model("OpenAI", model, limit, reason)
 
     def estimate_cost(
         self,

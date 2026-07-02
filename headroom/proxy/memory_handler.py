@@ -43,6 +43,18 @@ from headroom.memory.storage_router import (
     RequestContext,
     ResolvedScope,
 )
+from headroom.proxy.tool_call_utils import (
+    extract_tool_calls as _extract_tool_calls_shared,
+)
+from headroom.proxy.tool_call_utils import (
+    format_tool_result as _format_tool_result_shared,
+)
+from headroom.proxy.tool_call_utils import (
+    get_tool_input as _get_tool_input_shared,
+)
+from headroom.proxy.tool_call_utils import (
+    get_tool_name as _get_tool_name_shared,
+)
 
 if TYPE_CHECKING:
     from headroom.memory.backends.local import LocalBackend
@@ -1016,8 +1028,7 @@ your responses, not to drive new actions."""
         """Check if response contains memory tool calls."""
         tool_calls = self._extract_tool_calls(response, provider)
         for tc in tool_calls:
-            name = tc.get("name") or tc.get("function", {}).get("name")
-            # Check for both custom and native memory tools
+            name = _get_tool_name_shared(tc, provider)
             if name in MEMORY_TOOL_NAMES or name == NATIVE_MEMORY_TOOL_NAME:
                 return True
         return False
@@ -1028,35 +1039,7 @@ your responses, not to drive new actions."""
         provider: str,
     ) -> list[dict[str, Any]]:
         """Extract tool calls from response based on provider format."""
-        if provider == "anthropic":
-            content = response.get("content", [])
-            if isinstance(content, list):
-                return [block for block in content if block.get("type") == "tool_use"]
-            return []
-
-        elif provider == "openai":
-            # Chat Completions format: choices[0].message.tool_calls
-            choices = response.get("choices", [])
-            if choices:
-                message = choices[0].get("message", {})
-                tc_list = list(message.get("tool_calls", []) or [])
-                if tc_list:
-                    return tc_list
-
-            # Responses API format: output[] with type=function_call
-            output = response.get("output", [])
-            if isinstance(output, list):
-                fc_items = [
-                    item
-                    for item in output
-                    if isinstance(item, dict) and item.get("type") == "function_call"
-                ]
-                if fc_items:
-                    return fc_items
-
-            return []
-
-        return []
+        return _extract_tool_calls_shared(response, provider)
 
     async def handle_memory_tool_calls(
         self,
@@ -1083,20 +1066,9 @@ your responses, not to drive new actions."""
         results: list[dict[str, Any]] = []
 
         for tc in tool_calls:
-            tool_name = tc.get("name") or tc.get("function", {}).get("name")
+            tool_name = _get_tool_name_shared(tc, provider)
             tool_id = tc.get("id") or tc.get("call_id", "")
-
-            # Parse input data
-            if provider == "anthropic":
-                input_data = tc.get("input", {})
-            else:
-                # Chat Completions format: function.arguments
-                # Responses API format: arguments (top-level string)
-                args_str = tc.get("arguments") or tc.get("function", {}).get("arguments") or "{}"
-                try:
-                    input_data = json.loads(args_str)
-                except json.JSONDecodeError:
-                    input_data = {}
+            input_data = _get_tool_input_shared(tc, provider)
 
             # Handle native memory tool
             if tool_name == NATIVE_MEMORY_TOOL_NAME:
@@ -1116,23 +1088,7 @@ your responses, not to drive new actions."""
             else:
                 continue
 
-            # Format result based on provider
-            if provider == "anthropic":
-                results.append(
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": tool_id,
-                        "content": result_content,
-                    }
-                )
-            else:
-                results.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": tool_id,
-                        "content": result_content,
-                    }
-                )
+            results.append(_format_tool_result_shared(tool_id, result_content, provider))
 
             logger.info(f"Memory: Executed {tool_name} for user {user_id}")
 

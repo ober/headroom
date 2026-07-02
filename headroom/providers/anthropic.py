@@ -16,16 +16,13 @@ Usage:
 """
 
 import importlib.util
-import json
 import logging
-import os
 import re
 import warnings
 from typing import Any, cast
 
-from headroom import paths as _paths
-
 from .base import Provider, TokenCounter
+from .model_config import load_custom_model_config, warn_unknown_model
 
 LITELLM_AVAILABLE = importlib.util.find_spec("litellm") is not None
 
@@ -152,69 +149,8 @@ _UNKNOWN_CLAUDE_DEFAULT = {
 
 
 def _load_custom_model_config() -> dict[str, Any]:
-    """Load custom model configuration from environment or config file.
-
-    Checks (in order):
-    1. HEADROOM_MODEL_LIMITS environment variable (JSON string or file path)
-    2. ~/.headroom/models.json config file
-
-    Returns:
-        Dict with 'context_limits' and 'pricing' keys.
-    """
-    config: dict[str, Any] = {"context_limits": {}, "pricing": {}}
-
-    # Check environment variable
-    env_config = os.environ.get("HEADROOM_MODEL_LIMITS", "")
-    if env_config:
-        try:
-            # Check if it's a file path
-            if os.path.isfile(env_config):
-                with open(env_config) as f:
-                    loaded = json.load(f)
-            else:
-                # Try to parse as JSON string
-                loaded = json.loads(env_config)
-
-            # Check for anthropic-specific config, fall back to root level
-            anthropic_config = loaded.get("anthropic", loaded)
-            if "context_limits" in anthropic_config:
-                config["context_limits"].update(anthropic_config["context_limits"])
-            if "pricing" in anthropic_config:
-                config["pricing"].update(anthropic_config["pricing"])
-
-            logger.debug(f"Loaded custom model config from HEADROOM_MODEL_LIMITS: {loaded}")
-        except (json.JSONDecodeError, OSError) as e:
-            logger.warning(f"Failed to load HEADROOM_MODEL_LIMITS: {e}")
-
-    # Check config file. Prefer the canonical config-dir location, then fall
-    # back to the legacy workspace-root location for backward compatibility.
-    config_file = _paths.models_config_path()
-    if not config_file.exists():
-        legacy_models = _paths.workspace_dir() / "models.json"
-        if legacy_models.exists():
-            config_file = legacy_models
-    if config_file.exists():
-        try:
-            with open(config_file) as f:
-                loaded = json.load(f)
-
-            # Only load anthropic-specific config
-            anthropic_config = loaded.get("anthropic", loaded)
-            if "context_limits" in anthropic_config:
-                # Don't override env var settings
-                for model, limit in anthropic_config["context_limits"].items():
-                    if model not in config["context_limits"]:
-                        config["context_limits"][model] = limit
-            if "pricing" in anthropic_config:
-                for model, pricing in anthropic_config["pricing"].items():
-                    if model not in config["pricing"]:
-                        config["pricing"][model] = pricing
-
-            logger.debug(f"Loaded custom model config from {config_file}")
-        except (json.JSONDecodeError, OSError) as e:
-            logger.warning(f"Failed to load {config_file}: {e}")
-
-    return config
+    """Load custom model configuration from environment or config file."""
+    return load_custom_model_config("anthropic")
 
 
 def _infer_model_tier(model: str) -> str | None:
@@ -596,14 +532,7 @@ class AnthropicProvider(Provider):
 
     def _warn_unknown_model(self, model: str, limit: int, reason: str) -> None:
         """Warn about unknown model (once per model)."""
-        global _UNKNOWN_MODEL_WARNINGS
-        if model not in _UNKNOWN_MODEL_WARNINGS:
-            _UNKNOWN_MODEL_WARNINGS.add(model)
-            logger.warning(
-                f"Unknown Anthropic model '{model}': {reason} ({limit:,} tokens). "
-                f"To configure explicitly, set HEADROOM_MODEL_LIMITS env var or "
-                f"add to ~/.headroom/models.json"
-            )
+        warn_unknown_model("Anthropic", model, limit, reason)
 
     def supports_model(self, model: str) -> bool:
         """Check if this provider supports the given model."""
