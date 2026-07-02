@@ -327,23 +327,18 @@ class TestCrossProviderConsistency:
     def test_both_providers_warn_for_unknown_models(self):
         """Test that both providers warn for unknown models."""
         # Clear warning caches
-        from headroom.providers import anthropic as anthropic_module
-        from headroom.providers import openai as openai_module
+        from headroom.providers import model_config as model_config_module
 
-        anthropic_module._UNKNOWN_MODEL_WARNINGS.clear()
-        openai_module._UNKNOWN_MODEL_WARNINGS.clear()
+        model_config_module._UNKNOWN_MODEL_WARNINGS.clear()
 
-        with (
-            patch.object(anthropic_module.logger, "warning") as anthropic_warning,
-            patch.object(openai_module.logger, "warning") as openai_warning,
-        ):
+        with patch.object(model_config_module.logger, "warning") as warning_mock:
             anthropic = AnthropicProvider()
             anthropic.get_context_limit("claude-test-unknown-model")
 
             openai = OpenAIProvider()
             openai.get_context_limit("gpt-test-unknown-model")
 
-        anthropic_warning.assert_called_once()
-        openai_warning.assert_called_once()
-        assert "claude-test-unknown-model" in anthropic_warning.call_args.args[0]
-        assert "gpt-test-unknown-model" in openai_warning.call_args.args[0]
+        assert warning_mock.call_count == 2
+        warning_messages = [call.args[0] % call.args[1:] for call in warning_mock.call_args_list]
+        assert any("claude-test-unknown-model" in msg for msg in warning_messages)
+        assert any("gpt-test-unknown-model" in msg for msg in warning_messages)

@@ -56,8 +56,9 @@ def test_extract_tool_calls_google_and_invalid_shapes() -> None:
         {"functionCall": {"name": CCR_TOOL_NAME, "args": {"hash": "abc"}}}
     ]
     assert handler._extract_tool_calls({"content": "bad"}, "anthropic") == []
-    with pytest.raises(IndexError):
-        handler._extract_tool_calls({"choices": []}, "openai")
+    # Empty choices now returns [] instead of raising IndexError (fixed via
+    # shared tool_call_utils which guards with `if choices:`)
+    assert handler._extract_tool_calls({"choices": []}, "openai") == []
     assert handler._extract_tool_calls({"candidates": []}, "google") == []
 
 

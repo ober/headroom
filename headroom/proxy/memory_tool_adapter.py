@@ -32,6 +32,22 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+from headroom.proxy.tool_call_utils import (
+    extract_tool_calls as _extract_tool_calls_shared,
+)
+from headroom.proxy.tool_call_utils import (
+    format_tool_result as _format_tool_result_shared,
+)
+from headroom.proxy.tool_call_utils import (
+    get_tool_id as _get_tool_id_shared,
+)
+from headroom.proxy.tool_call_utils import (
+    get_tool_input as _get_tool_input_shared,
+)
+from headroom.proxy.tool_call_utils import (
+    get_tool_name as _get_tool_name_shared,
+)
+
 if TYPE_CHECKING:
     from headroom.memory.backends.local import LocalBackend
 
@@ -748,68 +764,15 @@ class MemoryToolAdapter:
         provider: Provider,
     ) -> list[dict[str, Any]]:
         """Extract tool calls from response based on provider format."""
-        if provider == "anthropic":
-            content = response.get("content", [])
-            if isinstance(content, list):
-                return [block for block in content if block.get("type") == "tool_use"]
-            return []
-
-        elif provider == "openai":
-            choices = response.get("choices", [])
-            if choices:
-                message = choices[0].get("message", {})
-                return list(message.get("tool_calls", []) or [])
-            return []
-
-        elif provider == "gemini":
-            # Gemini format: candidates[0].content.parts[*].functionCall
-            candidates = response.get("candidates", [])
-            if candidates:
-                content = candidates[0].get("content", {})
-                parts = content.get("parts", [])
-                return [p for p in parts if "functionCall" in p]
-            return []
-
-        # Generic fallback - try both formats
-        tool_calls = []
-
-        # Try Anthropic format
-        content = response.get("content", [])
-        if isinstance(content, list):
-            tool_calls.extend([block for block in content if block.get("type") == "tool_use"])
-
-        # Try OpenAI format
-        choices = response.get("choices", [])
-        if choices:
-            message = choices[0].get("message", {})
-            tool_calls.extend(list(message.get("tool_calls", []) or []))
-
-        return tool_calls
+        return _extract_tool_calls_shared(response, provider)
 
     def _get_tool_name(self, tool_call: dict[str, Any], provider: Provider) -> str:
         """Get the tool name from a tool call."""
-        if provider == "anthropic":
-            return str(tool_call.get("name", ""))
-        elif provider == "openai":
-            return str(tool_call.get("function", {}).get("name", ""))
-        elif provider == "gemini":
-            func_call = tool_call.get("functionCall", {})
-            return str(func_call.get("name", ""))
-        else:
-            # Generic - try both
-            return str(tool_call.get("name", "") or tool_call.get("function", {}).get("name", ""))
+        return _get_tool_name_shared(tool_call, provider)
 
     def _get_tool_id(self, tool_call: dict[str, Any], provider: Provider) -> str:
         """Get the tool call ID."""
-        if provider == "anthropic":
-            return str(tool_call.get("id", ""))
-        elif provider == "openai":
-            return str(tool_call.get("id", ""))
-        elif provider == "gemini":
-            # Gemini doesn't use IDs in the same way
-            return str(tool_call.get("functionCall", {}).get("name", ""))
-        else:
-            return str(tool_call.get("id", ""))
+        return _get_tool_id_shared(tool_call, provider)
 
     def _get_tool_input(
         self,
@@ -817,30 +780,7 @@ class MemoryToolAdapter:
         provider: Provider,
     ) -> dict[str, Any]:
         """Get the tool input/arguments from a tool call."""
-        if provider == "anthropic":
-            result = tool_call.get("input", {})
-            return dict(result) if isinstance(result, dict) else {}
-        elif provider == "openai":
-            args_str = tool_call.get("function", {}).get("arguments", "{}")
-            try:
-                parsed = json.loads(args_str)
-                return dict(parsed) if isinstance(parsed, dict) else {}
-            except json.JSONDecodeError:
-                return {}
-        elif provider == "gemini":
-            result = tool_call.get("functionCall", {}).get("args", {})
-            return dict(result) if isinstance(result, dict) else {}
-        else:
-            # Generic - try both
-            if "input" in tool_call:
-                result = tool_call["input"]
-                return dict(result) if isinstance(result, dict) else {}
-            args_str = tool_call.get("function", {}).get("arguments", "{}")
-            try:
-                parsed = json.loads(args_str)
-                return dict(parsed) if isinstance(parsed, dict) else {}
-            except json.JSONDecodeError:
-                return {}
+        return _get_tool_input_shared(tool_call, provider)
 
     async def handle_tool_calls(
         self,
@@ -893,32 +833,7 @@ class MemoryToolAdapter:
         provider: Provider,
     ) -> dict[str, Any]:
         """Format a tool result for the given provider."""
-        if provider == "anthropic":
-            return {
-                "type": "tool_result",
-                "tool_use_id": tool_id,
-                "content": content,
-            }
-        elif provider == "openai":
-            return {
-                "role": "tool",
-                "tool_call_id": tool_id,
-                "content": content,
-            }
-        elif provider == "gemini":
-            return {
-                "functionResponse": {
-                    "name": tool_id,
-                    "response": {"result": content},
-                }
-            }
-        else:
-            # Generic uses OpenAI format
-            return {
-                "role": "tool",
-                "tool_call_id": tool_id,
-                "content": content,
-            }
+        return _format_tool_result_shared(tool_id, content, provider)
 
     async def _execute_native_tool(
         self,
