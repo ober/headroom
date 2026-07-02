@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import threading
 import time
@@ -22,6 +23,8 @@ from .models import (
     RetrievalStats,
     ToolSignature,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -457,8 +460,8 @@ class TelemetryCollector:
                 data = json.load(f)
             self.import_stats(data)
             self._dirty = False
-        except (json.JSONDecodeError, OSError):
-            pass  # Start fresh if file is corrupted
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning("Failed to load telemetry data from %s: %s — starting fresh", path, e)
 
     def _analyze_fields(self, items: list[dict[str, Any]]) -> list[FieldDistribution]:
         """Analyze field distributions in items."""

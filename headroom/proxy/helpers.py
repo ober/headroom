@@ -980,9 +980,9 @@ def _setup_file_logging() -> None:
         if not any(isinstance(h, RotatingFileHandler) for h in headroom_logger.handlers):
             headroom_logger.addHandler(handler)
         headroom_logger.propagate = False
-    except OSError:
+    except OSError as e:
         # Non-fatal: can't write logs (read-only fs, permissions, etc.)
-        pass
+        logger.debug("Cannot configure file logging: %s", e)
 
 
 def _selected_context_tool() -> str:
@@ -1262,6 +1262,7 @@ def _read_lean_ctx_lifetime_stats() -> dict[str, Any] | None:
             summary=summary,
         )
     except Exception:
+        logger.debug("lean-ctx gain command failed", exc_info=True)
         return dict(base_payload)
 
 
@@ -2847,7 +2848,9 @@ def compute_turn_id(
             normalized_system = _strip_per_call_annotations(system)
             h.update(json.dumps(normalized_system, sort_keys=True, default=str).encode("utf-8"))
         except (TypeError, ValueError):
-            pass
+            logger.debug(
+                "Failed to serialize system prompt for cache key; skipping system component"
+            )
     h.update(b"\0")
     h.update(prefix_json.encode("utf-8", errors="replace"))
     return h.hexdigest()[:16]

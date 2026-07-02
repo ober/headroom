@@ -519,16 +519,16 @@ class SubscriptionTracker(QuotaTracker):
 
             fcntl.flock(fd, fcntl.LOCK_UN)
         except Exception:
-            pass
+            logger.debug("Failed to unlock RTK poll lock", exc_info=True)
         try:
             fd.close()
         except Exception:
-            pass
+            logger.debug("Failed to close RTK poll lock fd", exc_info=True)
         self._rtk_poll_lock_fd = None
         try:
             self._rtk_poll_lock_path().unlink(missing_ok=True)
         except Exception:
-            pass
+            logger.debug("Failed to remove RTK poll lock file", exc_info=True)
 
     def _rtk_poll_lock_path(self) -> Path:
         """Return the path to the RTK poll lock file."""
@@ -755,7 +755,7 @@ class SubscriptionTracker(QuotaTracker):
 
             get_otel_metrics().record_subscription_window(self._state.to_dict())
         except Exception:
-            pass
+            logger.debug("Failed to record subscription window to OTEL", exc_info=True)
 
     def _maybe_reset_contribution(self, snapshot: SubscriptionSnapshot) -> None:
         """Reset contribution counters when the 5h window rolls over."""

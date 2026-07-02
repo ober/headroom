@@ -247,8 +247,9 @@ class HuggingFaceTokenizer(BaseTokenizer):
                 )
                 return len(formatted)
             except Exception:
-                # Fall back to base implementation
-                pass
+                logger.debug(
+                    "Chat template token counting failed; falling back to base", exc_info=True
+                )
 
         return super().count_messages(messages)
 

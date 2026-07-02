@@ -88,6 +88,7 @@ def _read_transcript_lines(path: Path) -> list[str]:
             raw = fh.read(read_size)
         return [line for line in raw.decode("utf-8", errors="replace").splitlines() if line.strip()]
     except Exception:
+        logger.debug("Failed to read transcript lines from %s", path, exc_info=True)
         return []
 
 

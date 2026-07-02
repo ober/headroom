@@ -1776,12 +1776,12 @@ def create_app(config: ProxyConfig | None = None) -> FastAPI:
                     fcntl.flock(fd, fcntl.LOCK_UN)
                 fd.close()
             except Exception:
-                pass
+                logger.debug("Failed to release beacon lock fd", exc_info=True)
             _beacon_lock_fd[0] = None
         try:
             _beacon_lock_path.unlink(missing_ok=True)
         except Exception:
-            pass
+            logger.debug("Failed to remove beacon lock file", exc_info=True)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]

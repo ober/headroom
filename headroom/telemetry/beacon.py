@@ -154,7 +154,7 @@ class TelemetryBeacon:
             try:
                 await self._report()
             except Exception:
-                pass  # Never crash the proxy for telemetry
+                logger.debug("Beacon report failed (non-fatal)", exc_info=True)
             await asyncio.sleep(_INTERVAL_SECONDS)
 
     async def _report(self) -> None:
@@ -181,6 +181,7 @@ class TelemetryBeacon:
                     return
                 stats = resp.json()
         except Exception:
+            logger.debug("Beacon: /stats fetch failed", exc_info=True)
             return
 
         # Don't send empty stats — no point reporting zeros
@@ -189,6 +190,7 @@ class TelemetryBeacon:
             if total_requests == 0:
                 return
         except Exception:
+            logger.debug("Beacon: failed to read total requests", exc_info=True)
             return
 
         # ---- Build payload — each section guarded independently ----

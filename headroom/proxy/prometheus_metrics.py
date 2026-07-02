@@ -363,7 +363,7 @@ class PrometheusMetrics:
                     0,
                 )
             except (TypeError, ValueError):
-                pass
+                logger.debug("Invalid tracked_input_tokens value: %r", tracked_input_tokens)
 
         if tracked_input_cost_usd is not None:
             try:
@@ -372,7 +372,7 @@ class PrometheusMetrics:
                     0.0,
                 )
             except (TypeError, ValueError):
-                pass
+                logger.debug("Invalid tracked_input_cost_usd value: %r", tracked_input_cost_usd)
 
         return total_input_tokens, total_input_cost_usd
 

@@ -40,9 +40,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 # Coarse input-token buckets. Coarse on purpose: too many strata make
 # per-stratum baselines sparse and noisy. Boundaries in tokens.
@@ -455,8 +458,8 @@ class SavingsRecorder:
         try:
             self._ledger.save(self._path)
             self._since_flush = 0
-        except OSError:
-            pass
+        except OSError as e:
+            logger.warning("Failed to flush output savings ledger to %s: %s", self._path, e)
 
     def flush(self) -> None:
         with self._lock:
