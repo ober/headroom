@@ -354,6 +354,7 @@ def test_v1_compress_then_v1_retrieve_resolves_marker_hash() -> None:
     from fastapi.testclient import TestClient
 
     from headroom.cache.compression_store import reset_compression_store
+    from headroom.proxy.loopback_guard import require_loopback
     from headroom.proxy.server import ProxyConfig, create_app
 
     reset_compression_store()
@@ -364,6 +365,7 @@ def test_v1_compress_then_v1_retrieve_resolves_marker_hash() -> None:
         cost_tracking_enabled=False,
     )
     app = create_app(config)
+    app.dependency_overrides[require_loopback] = lambda: None
 
     # Build a payload similar to the issue's reproducer — 200 items
     # with enough variation to trigger the lossy path. The Rust
@@ -469,6 +471,7 @@ def test_v1_retrieve_unknown_hash_still_404() -> None:
     from fastapi.testclient import TestClient
 
     from headroom.cache.compression_store import reset_compression_store
+    from headroom.proxy.loopback_guard import require_loopback
     from headroom.proxy.server import ProxyConfig, create_app
 
     reset_compression_store()
@@ -479,6 +482,7 @@ def test_v1_retrieve_unknown_hash_still_404() -> None:
         cost_tracking_enabled=False,
     )
     app = create_app(config)
+    app.dependency_overrides[require_loopback] = lambda: None
 
     try:
         with TestClient(app) as client:

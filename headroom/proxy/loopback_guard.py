@@ -24,9 +24,9 @@ A malicious site can use DNS rebinding to make a victim's browser send
 requests to ``127.0.0.1`` while the ``Host:`` header (and the JS
 ``fetch`` URL) still reads ``attacker.com``. From the proxy's point of
 view ``request.client.host`` is ``127.0.0.1`` (the browser, which IS on
-loopback) and the IP check passes. The proxy ships a wide-open CORS
-policy (``allow_origins=['*']``), so attacker JS can then read the
-response.
+loopback) and the IP check passes. Even with the proxy's CORS policy
+scoped to loopback origins, attacker JS could read the response if
+only the IP check were enforced.
 
 To close that gap the guard also requires the ``Host:`` header to name
 loopback — ``127.0.0.1[:port]``, ``[::1][:port]``, or
